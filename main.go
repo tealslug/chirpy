@@ -9,6 +9,8 @@ import (
   "fmt"
   "log"
   "net/http"
+	"slices"
+	"strings"
   "sync/atomic"
 )
 
@@ -33,6 +35,19 @@ func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
     w.Header().Set("Content-Type", "application/json")
     w.WriteHeader(code)
     w.Write(dat)
+}
+
+func cleanBody (body string) string {
+	var clean_words []string
+  words := strings.Fields(body)
+	for _, word := range words {
+  	if slices.Contains([]string{"kerfuffle", "sharbert", "fornax"}, strings.ToLower(word)) {
+			clean_words = append(clean_words, "****")
+			continue
+		}
+		clean_words = append(clean_words, word)
+	}
+	return strings.Join(clean_words, " ")
 }
 
 func respondWithError(w http.ResponseWriter, code int, msg string) {
@@ -80,10 +95,10 @@ func main() {
     }
 
     type returnVals struct {
-      Valid bool `json:"valid"`
+      CleanedBody string `json:"cleaned_body"`
     }
     respondWithJSON(w, 200, returnVals{
-      Valid: true,
+      CleanedBody: cleanBody(params.Body),
     })
   })
 
