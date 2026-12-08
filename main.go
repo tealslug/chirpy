@@ -4,11 +4,17 @@ Code for boot.dev's Learn HTTP Servers.
 
 package main
 
+import _ "github.com/lib/pq"
+
 import (
+	"database/sql"
   "encoding/json"
   "fmt"
+	"github.com/joho/godotenv"
+  "github.com/tealslug/chirpy/internal/database"
   "log"
   "net/http"
+	"os"
 	"slices"
 	"strings"
   "sync/atomic"
@@ -70,6 +76,16 @@ func respondWithError(w http.ResponseWriter, code int, msg string) {
 }
 
 func main() {
+	godotenv.Load()
+  dbURL := os.Getenv("DB_URL")
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		log.Printf("Error opening DB: %s", err)
+		return
+	}
+  dbQueries := database.New(db)
+	_ = dbQueries
+
   mux := http.NewServeMux()
   apiCfg := apiConfig{}
 
