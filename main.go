@@ -8,14 +8,11 @@ import _ "github.com/lib/pq"
 
 import (
   "database/sql"
-  "encoding/json"
   "github.com/joho/godotenv"
   "github.com/tealslug/chirpy/internal/database"
   "log"
   "net/http"
   "os"
-  "slices"
-  "strings"
   "sync/atomic"
 )
 
@@ -23,19 +20,6 @@ type apiConfig struct {
   fileserverHits atomic.Int32
   db             *database.Queries
   platform       string
-}
-
-func cleanBody (body string) string {
-  var clean_words []string
-  words := strings.Fields(body)
-  for _, word := range words {
-    if slices.Contains([]string{"kerfuffle", "sharbert", "fornax"}, strings.ToLower(word)) {
-      clean_words = append(clean_words, "****")
-      continue
-    }
-    clean_words = append(clean_words, word)
-  }
-  return strings.Join(clean_words, " ")
 }
 
 func main() {
@@ -66,39 +50,13 @@ func main() {
 
   mux := http.NewServeMux()
 
+  mux.HandleFunc("GET /admin/metrics", apiCfg.handleMetrics)
+
   mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
 
   mux.HandleFunc("GET /api/healthz", handlerHealthz)
   mux.HandleFunc("POST /api/users", apiCfg.handleUserCreate)
-  mux.HandleFunc("POST /api/validate_chirp", func(w http.ResponseWriter, r *http.Request) {
-    type parameters struct {
-        Body string `json:"body"`
-    }
-
-    decoder := json.NewDecoder(r.Body)
-    params := parameters{}
-    err := decoder.Decode(&params)
-    if err != nil {
-      log.Printf("Error decoding parameters: %s", err)
-      respondWithError(w, 500, "Something went wrong", err)
-      return
-    }
-
-    if (len(params.Body) > 140) {
-      respondWithError(w, 400, "Chirp is too long", err)
-      return 
-    }
-
-    type returnVals struct {
-      CleanedBody string `json:"cleaned_body"`
-    }
-    respondWithJSON(w, 200, returnVals{
-      CleanedBody: cleanBody(params.Body),
-    })
-  })
-
-
-  mux.HandleFunc("GET /admin/metrics", apiCfg.handleMetrics)
+  mux.HandleFunc("POST /api/validate_chirp", handleValidateChirp)
 
   mux.HandleFunc("POST /admin/reset", func(w http.ResponseWriter, r *http.Request) {
     if apiCfg.platform != "dev" {
