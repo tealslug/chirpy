@@ -9,7 +9,6 @@ import _ "github.com/lib/pq"
 import (
   "database/sql"
   "encoding/json"
-  "github.com/google/uuid"
   "github.com/joho/godotenv"
   "github.com/tealslug/chirpy/internal/database"
   "log"
@@ -18,7 +17,6 @@ import (
   "slices"
   "strings"
   "sync/atomic"
-  "time"
 )
 
 type apiConfig struct {
@@ -70,47 +68,8 @@ func main() {
 
   mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
 
-  mux.HandleFunc("POST /api/users", func(w http.ResponseWriter, r *http.Request) {
-    type parameters struct {
-      Email string `json:"email"`
-    }
-
-    decoder := json.NewDecoder(r.Body)
-    params := parameters{}
-    err := decoder.Decode(&params)
-    if err != nil {
-      log.Printf("Error decoding parameters: %s", err)
-      respondWithError(w, http.StatusInternalServerError, "Couldn't decode parameters", err)
-      return
-    }
-
-    user, err := dbQueries.CreateUser(r.Context(), params.Email)
-    if err != nil {
-      log.Printf("Unable to create user: %s, %s", params.Email, err)
-      respondWithError(w, http.StatusInternalServerError, "Couldn't create user", err)
-      return
-    }
-
-    type User struct {
-      ID        uuid.UUID `json:"id"`
-      CreatedAt time.Time `json:"created_at"`
-      UpdatedAt time.Time `json:"updated_at"`
-      Email     string    `json:"email"`
-    }
-    type response struct {
-      User
-    }
-
-    respondWithJSON(w, http.StatusCreated, response{
-      User: User{
-        ID:        user.ID,
-        CreatedAt: user.CreatedAt,
-        UpdatedAt: user.UpdatedAt,
-        Email:     user.Email,
-      },
-    })
-  })
-
+  mux.HandleFunc("GET /api/healthz", handlerHealthz)
+  mux.HandleFunc("POST /api/users", apiCfg.handleUserCreate)
   mux.HandleFunc("POST /api/validate_chirp", func(w http.ResponseWriter, r *http.Request) {
     type parameters struct {
         Body string `json:"body"`
@@ -138,7 +97,6 @@ func main() {
     })
   })
 
-  mux.HandleFunc("GET /api/healthz", handlerHealthz)
 
   mux.HandleFunc("GET /admin/metrics", apiCfg.handleMetrics)
 
