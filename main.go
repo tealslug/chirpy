@@ -51,32 +51,13 @@ func main() {
   mux := http.NewServeMux()
 
   mux.HandleFunc("GET /admin/metrics", apiCfg.handleMetrics)
-
-  mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
+  mux.HandleFunc("POST /admin/reset", apiCfg.handleReset)
 
   mux.HandleFunc("GET /api/healthz", handlerHealthz)
   mux.HandleFunc("POST /api/users", apiCfg.handleUserCreate)
   mux.HandleFunc("POST /api/validate_chirp", handleValidateChirp)
 
-  mux.HandleFunc("POST /admin/reset", func(w http.ResponseWriter, r *http.Request) {
-    if apiCfg.platform != "dev" {
-      w.WriteHeader(http.StatusForbidden)
-      w.Write([]byte("Reset is only allowed in dev environment."))
-      return
-    }
-
-    apiCfg.fileserverHits.Store(0)
-
-    err := dbQueries.Reset(r.Context())
-    if err != nil {
-       w.WriteHeader(http.StatusInternalServerError)
-      w.Write([]byte("Failed to reset the database: " + err.Error()))
-      return
-    }
-
-    w.WriteHeader(http.StatusOK)
-    w.Write([]byte("Hits reset to 0 and database reset to initial state."))
-  })
+  mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
 
   s := http.Server{
     Handler: mux,
