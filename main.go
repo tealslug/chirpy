@@ -9,7 +9,6 @@ import _ "github.com/lib/pq"
 import (
   "database/sql"
   "encoding/json"
-  "fmt"
   "github.com/google/uuid"
   "github.com/joho/godotenv"
   "github.com/tealslug/chirpy/internal/database"
@@ -26,13 +25,6 @@ type apiConfig struct {
   fileserverHits atomic.Int32
   db             *database.Queries
   platform       string
-}
-
-func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
-  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-    cfg.fileserverHits.Add(1)
-    next.ServeHTTP(w, r)
-  })
 }
 
 func cleanBody (body string) string {
@@ -148,18 +140,7 @@ func main() {
 
   mux.HandleFunc("GET /api/healthz", handlerHealthz)
 
-  mux.HandleFunc("GET /admin/metrics", func(w http.ResponseWriter, r *http.Request) {
-    w.Header().Add("Content-Type", "text/html; charset=utf-8")
-    w.WriteHeader(http.StatusOK)
-    w.Write([]byte(fmt.Sprintf(`
-      <html>
-        <body>
-          <h1>Welcome, Chirpy Admin</h1>
-          <p>Chirpy has been visited %d times!</p>
-        </body>
-      </html>`,
-      apiCfg.fileserverHits.Load())))
-  })
+  mux.HandleFunc("GET /admin/metrics", apiCfg.handleMetrics)
 
   mux.HandleFunc("POST /admin/reset", func(w http.ResponseWriter, r *http.Request) {
     if apiCfg.platform != "dev" {
