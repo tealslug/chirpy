@@ -2,6 +2,7 @@ package main
 
 import (
   "encoding/json"
+  "github.com/google/uuid"
 	"log"
   "net/http"
   "slices"
@@ -21,9 +22,10 @@ func cleanBody (body string) string {
   return strings.Join(clean_words, " ")
 }
 
-func handleValidateChirp(w http.ResponseWriter, r *http.Request) {
+func handleAddChirp(w http.ResponseWriter, r *http.Request) {
   type parameters struct {
     Body string `json:"body"`
+		UserId uuid.UUID `json:"user_id"`
   }
 
   decoder := json.NewDecoder(r.Body)
@@ -40,11 +42,17 @@ func handleValidateChirp(w http.ResponseWriter, r *http.Request) {
     return 
   }
 
+	cleanedBody := cleanBody(params.Body)
+	// save chirp to db
+	// respondWithError if there was a problem
+
+	// once the db write is done, we won't need this struct
   type returnVals struct {
     CleanedBody string `json:"cleaned_body"`
   }
+	// change this to respond with the full chirp resource
   respondWithJSON(w, 200, returnVals{
-    CleanedBody: cleanBody(params.Body),
+    CleanedBody: cleanedBody,
   })
 }
 
