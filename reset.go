@@ -13,7 +13,7 @@ func (cfg *apiConfig) handleReset(w http.ResponseWriter, r *http.Request) {
 
   cfg.fileserverHits.Store(0)
 
-  err := cfg.db.Reset(r.Context())
+  err := cfg.db.ResetUsers(r.Context())
   if err != nil {
      w.WriteHeader(http.StatusInternalServerError)
     w.Write([]byte("Failed to reset the database: " + err.Error()))

@@ -5,5 +5,5 @@ VALUES (
 )
 RETURNING *;
 
--- name: Reset :exec
+-- name: ResetUsers :exec
 DELETE FROM users;
