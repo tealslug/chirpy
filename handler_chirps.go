@@ -3,10 +3,12 @@ package main
 import (
   "encoding/json"
   "github.com/google/uuid"
-	"log"
+  "github.com/tealslug/chirpy/internal/database"
+  "log"
   "net/http"
   "slices"
   "strings"
+  "time"
 )
 
 func cleanBody (body string) string {
@@ -22,10 +24,10 @@ func cleanBody (body string) string {
   return strings.Join(clean_words, " ")
 }
 
-func handleAddChirp(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) handleAddChirp(w http.ResponseWriter, r *http.Request) {
   type parameters struct {
     Body string `json:"body"`
-		UserId uuid.UUID `json:"user_id"`
+    UserId uuid.UUID `json:"user_id"`
   }
 
   decoder := json.NewDecoder(r.Body)
@@ -42,17 +44,28 @@ func handleAddChirp(w http.ResponseWriter, r *http.Request) {
     return 
   }
 
-	cleanedBody := cleanBody(params.Body)
-	// save chirp to db
-	// respondWithError if there was a problem
-
-	// once the db write is done, we won't need this struct
-  type returnVals struct {
-    CleanedBody string `json:"cleaned_body"`
+  cleanedBody := cleanBody(params.Body)
+  chirp, err := cfg.db.CreateChirp(r.Context(), database.CreateChirpParams{Body: cleanedBody, UserID: params.UserId})
+  if err != nil {
+    log.Printf("Unable to create chirp: %s, %s, %s", params.Body, params.UserId, err)
+    respondWithError(w, http.StatusInternalServerError, "Couldn't create chirp", err)
+    return
   }
-	// change this to respond with the full chirp resource
-  respondWithJSON(w, 200, returnVals{
-    CleanedBody: cleanedBody,
+
+  type Chirp struct {
+    ID        uuid.UUID `json:"id"`
+    CreatedAt time.Time `json:"created_at"`
+    UpdatedAt time.Time `json:"updated_at"`
+    Body      string    `json:"body"`
+    UserID    uuid.UUID `json:"user_id"`
+  }
+
+  respondWithJSON(w, 201, Chirp{
+    ID: chirp.ID,
+    CreatedAt: chirp.CreatedAt,
+    UpdatedAt: chirp.UpdatedAt,
+    Body: chirp.Body,
+    UserID: chirp. UserID,
   })
 }
 
