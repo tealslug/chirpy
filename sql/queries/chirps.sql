@@ -5,5 +5,9 @@ VALUES (
 )
 RETURNING *;
 
+-- name: ListChirps :many
+SELECT * FROM chirps
+ORDER BY created_at ASC;
+
 -- name: ResetChirps :exec
 DELETE FROM chirps;

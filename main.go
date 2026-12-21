@@ -55,6 +55,7 @@ func main() {
 
   mux.HandleFunc("GET /api/healthz", handlerHealthz)
   mux.HandleFunc("POST /api/users", apiCfg.handleUserCreate)
+  mux.HandleFunc("GET /api/chirps", apiCfg.handleListChirps)
   mux.HandleFunc("POST /api/chirps", apiCfg.handleAddChirp)
 
   mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
