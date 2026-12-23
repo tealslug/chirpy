@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"github.com/google/uuid"
 	"github.com/tealslug/chirpy/internal/database"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -42,7 +41,6 @@ func (cfg *apiConfig) handleAddChirp(w http.ResponseWriter, r *http.Request) {
 	params := parameters{}
 	err := decoder.Decode(&params)
 	if err != nil {
-		log.Printf("Error decoding parameters: %s", err)
 		respondWithError(w, 500, "Something went wrong", err)
 		return
 	}
@@ -55,7 +53,6 @@ func (cfg *apiConfig) handleAddChirp(w http.ResponseWriter, r *http.Request) {
 	cleanedBody := cleanBody(params.Body)
 	chirp, err := cfg.db.CreateChirp(r.Context(), database.CreateChirpParams{Body: cleanedBody, UserID: params.UserId})
 	if err != nil {
-		log.Printf("Unable to create chirp: %s, %s, %s", params.Body, params.UserId, err)
 		respondWithError(w, http.StatusInternalServerError, "Couldn't create chirp", err)
 		return
 	}
@@ -72,7 +69,6 @@ func (cfg *apiConfig) handleAddChirp(w http.ResponseWriter, r *http.Request) {
 func (cfg *apiConfig) handleListChirps(w http.ResponseWriter, r *http.Request) {
 	chirps, err := cfg.db.ListChirps(r.Context())
 	if err != nil {
-		log.Printf("Unable to list chirps: %s", err)
 		respondWithError(w, http.StatusInternalServerError, "Couldn't list chirps", err)
 		return
 	}
@@ -88,4 +84,26 @@ func (cfg *apiConfig) handleListChirps(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	respondWithJSON(w, 200, returnVals)
+}
+
+func (cfg *apiConfig) handleGetChirp(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		respondWithError(w, 400, "chirp ID is not a valid UUID: %s", err)
+		return
+	}
+
+	chirp, err := cfg.db.GetChirp(r.Context(), id)
+	if err != nil {
+		respondWithError(w, 404, "Unable to get chirp: %s", err)
+		return
+	}
+
+	respondWithJSON(w, 200, Chirp{
+		ID:        chirp.ID,
+		CreatedAt: chirp.CreatedAt,
+		UpdatedAt: chirp.UpdatedAt,
+		Body:      chirp.Body,
+		UserID:    chirp.UserID,
+	})
 }
