@@ -58,6 +58,7 @@ func main() {
   mux.HandleFunc("GET /api/chirps", apiCfg.handleListChirps)
   mux.HandleFunc("GET /api/chirps/{chirpID}", apiCfg.handleGetChirp)
   mux.HandleFunc("POST /api/chirps", apiCfg.handleAddChirp)
+  mux.HandleFunc("POST /api/login", apiCfg.handleLogin)
 
   mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app", http.FileServer(http.Dir(".")))))
 

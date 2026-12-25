@@ -3,7 +3,8 @@ package main
 import (
   "encoding/json"
   "github.com/google/uuid"
-	"log"
+  "github.com/tealslug/chirpy/internal/database"
+  "github.com/tealslug/chirpy/internal/auth"
   "net/http"
 	"time"
 )
@@ -11,20 +12,28 @@ import (
 func (cfg *apiConfig) handleUserCreate (w http.ResponseWriter, r *http.Request) {
     type parameters struct {
       Email string `json:"email"`
+			Password string `json:"password"`
     }
 
     decoder := json.NewDecoder(r.Body)
     params := parameters{}
     err := decoder.Decode(&params)
     if err != nil {
-      log.Printf("Error decoding parameters: %s", err)
       respondWithError(w, http.StatusInternalServerError, "Couldn't decode parameters", err)
       return
     }
 
-    user, err := cfg.db.CreateUser(r.Context(), params.Email)
+		hashedPassword, err := auth.HashPassword(params.Password)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Unable to hash password", err)
+			return
+		}
+
+    user, err := cfg.db.CreateUser(r.Context(), database.CreateUserParams{
+			Email:          params.Email,
+			HashedPassword: hashedPassword,
+		})
     if err != nil {
-      log.Printf("Unable to create user: %s, %s", params.Email, err)
       respondWithError(w, http.StatusInternalServerError, "Couldn't create user", err)
       return
     }
