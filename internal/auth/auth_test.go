@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"encoding/hex"
 	"net/http"
 	"testing"
 	"time"
@@ -364,4 +365,45 @@ func TestGetBearerToken(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMakeRefreshToken(t *testing.T) {
+	t.Run("Length and valid hex", func(t *testing.T) {
+		token := MakeRefreshToken()
+		if len(token) != 64 {
+			t.Errorf("len(MakeRefreshToken()) = %d, want 64", len(token))
+		}
+		decoded, err := hex.DecodeString(token)
+		if err != nil {
+			t.Fatalf("MakeRefreshToken() returned invalid hex %q: %v", token, err)
+		}
+		if len(decoded) != 32 {
+			t.Errorf("decoded token length = %d bytes, want 32", len(decoded))
+		}
+	})
+
+	t.Run("Non-zero token", func(t *testing.T) {
+		token := MakeRefreshToken()
+		allZero := true
+		for _, ch := range token {
+			if ch != '0' {
+				allZero = false
+				break
+			}
+		}
+		if allZero {
+			t.Errorf("MakeRefreshToken() returned all-zero token %q", token)
+		}
+	})
+
+	t.Run("Generates unique tokens", func(t *testing.T) {
+		seen := make(map[string]struct{}, 100)
+		for i := range 100 {
+			token := MakeRefreshToken()
+			if _, exists := seen[token]; exists {
+				t.Fatalf("MakeRefreshToken() produced duplicate token %q on iteration %d", token, i)
+			}
+			seen[token] = struct{}{}
+		}
+	})
 }
