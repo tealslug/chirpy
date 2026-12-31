@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/http"
 	"testing"
 	"time"
 
@@ -272,6 +273,94 @@ func TestValidateJWT(t *testing.T) {
 			}
 			if gotUserID != tt.wantUserID {
 				t.Errorf("ValidateJWT() userID = %v, want %v", gotUserID, tt.wantUserID)
+			}
+		})
+	}
+}
+
+func TestGetBearerToken(t *testing.T) {
+	tests := []struct {
+		name      string
+		headers   http.Header
+		wantToken string
+		wantErr   bool
+	}{
+		{
+			name:      "Valid bearer token",
+			headers:   http.Header{"Authorization": []string{"Bearer my-token"}},
+			wantToken: "my-token",
+			wantErr:   false,
+		},
+		{
+			name:      "Lowercase bearer scheme",
+			headers:   http.Header{"Authorization": []string{"bearer my-token"}},
+			wantToken: "my-token",
+			wantErr:   false,
+		},
+		{
+			name:      "Extra whitespace",
+			headers:   http.Header{"Authorization": []string{"  Bearer    my-token   "}},
+			wantToken: "my-token",
+			wantErr:   false,
+		},
+		{
+			name:      "Nil headers",
+			headers:   nil,
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "Missing Authorization header",
+			headers:   http.Header{},
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "Empty Authorization header",
+			headers:   http.Header{"Authorization": []string{""}},
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "Whitespace-only Authorization header",
+			headers:   http.Header{"Authorization": []string{"   "}},
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "Wrong auth scheme",
+			headers:   http.Header{"Authorization": []string{"Basic abc123"}},
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "Missing token after Bearer",
+			headers:   http.Header{"Authorization": []string{"Bearer"}},
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "Trailing space without token",
+			headers:   http.Header{"Authorization": []string{"Bearer   "}},
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "Extra parts after token",
+			headers:   http.Header{"Authorization": []string{"Bearer my-token extra"}},
+			wantToken: "",
+			wantErr:   true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotToken, err := GetBearerToken(tt.headers)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("GetBearerToken() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if gotToken != tt.wantToken {
+				t.Errorf("GetBearerToken() token = %q, want %q", gotToken, tt.wantToken)
 			}
 		})
 	}

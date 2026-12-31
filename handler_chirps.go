@@ -2,12 +2,14 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/google/uuid"
-	"github.com/tealslug/chirpy/internal/database"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/tealslug/chirpy/internal/auth"
+	"github.com/tealslug/chirpy/internal/database"
 )
 
 type Chirp struct {
@@ -33,8 +35,7 @@ func cleanBody(body string) string {
 
 func (cfg *apiConfig) handleAddChirp(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
-		Body   string    `json:"body"`
-		UserId uuid.UUID `json:"user_id"`
+		Body string `json:"body"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -45,13 +46,25 @@ func (cfg *apiConfig) handleAddChirp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	tokenString, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", err)
+		return
+	}
+
+	user, err := auth.ValidateJWT(tokenString, cfg.jwt_secret)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", err)
+		return
+	}
+
 	if len(params.Body) > 140 {
 		respondWithError(w, 400, "Chirp is too long", err)
 		return
 	}
 
 	cleanedBody := cleanBody(params.Body)
-	chirp, err := cfg.db.CreateChirp(r.Context(), database.CreateChirpParams{Body: cleanedBody, UserID: params.UserId})
+	chirp, err := cfg.db.CreateChirp(r.Context(), database.CreateChirpParams{Body: cleanedBody, UserID: user})
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Couldn't create chirp", err)
 		return
@@ -62,7 +75,7 @@ func (cfg *apiConfig) handleAddChirp(w http.ResponseWriter, r *http.Request) {
 		CreatedAt: chirp.CreatedAt,
 		UpdatedAt: chirp.UpdatedAt,
 		Body:      chirp.Body,
-		UserID:    chirp.UserID,
+		UserID:    user,
 	})
 }
 
